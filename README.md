@@ -12,11 +12,10 @@ comments in the code.
 | Path | What |
 | --- | --- |
 | `.claude/skills/fml/SKILL.md` | The skill. Source of truth. |
-| `.claude/commands/fml.md` | The `/fml` slash command. |
 | `public/` | The site. Static, no framework. |
 | `public/install` | POSIX `sh` installer served at `fml.md/install`. |
 | `public/install.ps1` | The Windows equivalent. |
-| `scripts/build.mjs` | Copies the two files above into `public/fml/` so they're downloadable. |
+| `scripts/build.mjs` | Copies the skill into `public/fml/` so they're downloadable. |
 | `wrangler.jsonc` | Cloudflare Workers static-assets config. |
 
 `public/fml/` is generated and gitignored — edit the originals in `.claude/`.

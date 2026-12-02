@@ -6,7 +6,6 @@ sounds like.
 ## Source of truth
 
 - `.claude/skills/fml/SKILL.md` — the skill.
-- `.claude/commands/fml.md` — the `/fml` command.
 - `public/fml/` is **generated**. Never edit it; run `npm run build`.
 
 ## The reel is the skill's test

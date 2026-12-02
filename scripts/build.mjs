@@ -7,7 +7,6 @@ const out = resolve(root, "public/fml");
 
 const files = [
   [".claude/skills/fml/SKILL.md", "SKILL.md"],
-  [".claude/commands/fml.md", "fml.md"],
 ];
 
 await rm(out, { recursive: true, force: true });

@@ -83,7 +83,8 @@ else
 fi
 
 skills="$root/skills/fml"
-cmds="$root/commands"
+# Older installs also wrote a /fml command, which lists next to the skill as a second /fml.
+old_cmd="$root/commands/fml.md"
 
 verb="installed"
 if [ -f "$skills/SKILL.md" ]; then
@@ -94,19 +95,21 @@ tmp="$(mktemp -d 2>/dev/null || mktemp -d -t fml)"
 trap 'rm -rf "$tmp"' EXIT INT TERM
 
 fetch "$BASE/fml/SKILL.md" "$tmp/SKILL.md" || die "couldn't fetch $BASE/fml/SKILL.md"
-fetch "$BASE/fml/fml.md"   "$tmp/fml.md"   || die "couldn't fetch $BASE/fml/fml.md"
 
 head -n 3 "$tmp/SKILL.md" | grep -q '^name: fml$' \
   || die "that download wasn't SKILL.md. Check $BASE and try again."
 
-mkdir -p "$skills" "$cmds"
+mkdir -p "$skills"
 mv "$tmp/SKILL.md" "$skills/SKILL.md"
-mv "$tmp/fml.md"   "$cmds/fml.md"
+
+if [ -f "$old_cmd" ] && grep -q 'Invoke the `fml` skill' "$old_cmd"; then
+  rm -f "$old_cmd"
+  rmdir "$root/commands" 2>/dev/null || true
+fi
 
 say ""
 say "  ${A}fml $verb.${O}"
-say "    ${D}skill  ${O} $skills/SKILL.md"
-say "    ${D}command${O} $cmds/fml.md"
+say "    ${D}skill${O} $skills/SKILL.md"
 say ""
 say "  Run ${A}/fml${O} <question>. Restart Claude Code if it's already open."
 say ""

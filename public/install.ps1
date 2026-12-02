@@ -39,7 +39,8 @@ if ($scope -eq 'global') {
 }
 
 $skills = Join-Path $root 'skills\fml'
-$cmds   = Join-Path $root 'commands'
+# Older installs also wrote a /fml command, which lists next to the skill as a second /fml.
+$oldCmd = Join-Path $root 'commands\fml.md'
 
 $verb = 'installed'
 if (Test-Path (Join-Path $skills 'SKILL.md')) { $verb = 'updated' }
@@ -48,23 +49,26 @@ $tmp = Join-Path ([IO.Path]::GetTempPath()) ('fml-' + [guid]::NewGuid())
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 try {
   Invoke-WebRequest -UseBasicParsing "$base/fml/SKILL.md" -OutFile (Join-Path $tmp 'SKILL.md')
-  Invoke-WebRequest -UseBasicParsing "$base/fml/fml.md"   -OutFile (Join-Path $tmp 'fml.md')
 
   if (-not (Select-String -Path (Join-Path $tmp 'SKILL.md') -Pattern '^name: fml$' -Quiet)) {
     throw "that download wasn't SKILL.md. Check $base and try again."
   }
 
-  New-Item -ItemType Directory -Force -Path $skills, $cmds | Out-Null
+  New-Item -ItemType Directory -Force -Path $skills | Out-Null
   Move-Item (Join-Path $tmp 'SKILL.md') (Join-Path $skills 'SKILL.md') -Force
-  Move-Item (Join-Path $tmp 'fml.md')   (Join-Path $cmds 'fml.md')     -Force
+
+  if ((Test-Path $oldCmd) -and (Select-String -Path $oldCmd -Pattern 'Invoke the `fml` skill' -SimpleMatch -Quiet)) {
+    Remove-Item $oldCmd -Force
+    $cmdDir = Split-Path $oldCmd
+    if (-not (Get-ChildItem $cmdDir -Force)) { Remove-Item $cmdDir -Force }
+  }
 } finally {
   Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
 }
 
 Write-Host ''
 Write-Host "  fml $verb." -ForegroundColor Yellow
-Write-Host "    skill   $skills\SKILL.md" -ForegroundColor DarkGray
-Write-Host "    command $cmds\fml.md" -ForegroundColor DarkGray
+Write-Host "    skill $skills\SKILL.md" -ForegroundColor DarkGray
 Write-Host ''
 Write-Host '  Run /fml <question>. Restart Claude Code if it is already open.'
 Write-Host ''
