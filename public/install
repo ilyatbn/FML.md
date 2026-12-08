@@ -28,10 +28,13 @@ usage() {
   say ""
   say "  --global, -g   install for every project"
   say "  --local,  -l   install into this repo only"
+  say "  --style        opencode: also install it as an output style"
+  say "  --no-style     opencode: don't, and don't ask"
   say "  --help,   -h   this"
   say ""
   say "With no harness it assumes Claude Code. With no scope it asks; piped into a"
-  say "non-interactive shell, it goes global."
+  say "non-interactive shell, it goes global. Claude Code always gets the output"
+  say "style; opencode asks, since it needs the opencode-output-styles plugin."
 }
 
 if command -v curl >/dev/null 2>&1; then
@@ -44,10 +47,13 @@ fi
 
 scope=""
 agent="${FML_AGENT:-}"
+style="${FML_STYLE:-}"
 for arg in "$@"; do
   case "$arg" in
     -g|--global)               scope=global ;;
     -l|--local|--repo|--here)  scope=local ;;
+    --style)                   style=yes ;;
+    --no-style)                style=no ;;
     -h|--help)                 usage; exit 0 ;;
     claude|--claude|claude-code|--claude-code)  agent=claude ;;
     opencode|--opencode)                        agent=opencode ;;
@@ -105,6 +111,30 @@ if [ -z "$scope" ]; then
   fi
 fi
 
+# Claude Code has output styles built in. opencode needs a plugin for them, so it's opt-in.
+case "$agent:$style" in
+  claude:*)                   style=yes ;;
+  opencode:yes|opencode:1)    style=yes ;;
+  opencode:no|opencode:0)     style=no ;;
+  opencode:*)
+    if [ "$tty_ok" = yes ]; then
+      say "  Also as an output style, so every reply is fml, not just ${A}/fml${O}?"
+      say "  ${D}Uses the opencode-output-styles plugin; this adds it to your opencode config.${O}"
+      say ""
+      printf '%b' "  [y/${A}N${O}] "
+      read -r ans < /dev/tty 2>/dev/null || ans=""
+      say ""
+      case "$ans" in
+        y|Y|yes) style=yes ;;
+        *)       style=no ;;
+      esac
+    else
+      style=no
+    fi ;;
+  *:yes|*:1)  die "$label has no output styles. Drop --style." ;;
+  *)          style=no ;;
+esac
+
 if [ "$scope" = global ]; then
   root="$groot"
 else
@@ -116,6 +146,7 @@ fi
 
 skills="$root/skills/fml"
 cmds="$root/commands"
+styles="$root/output-styles"
 
 verb="installed"
 if [ -f "$skills/SKILL.md" ]; then
@@ -139,6 +170,37 @@ if [ "$agent" = claude ] && [ -f "$cmds/fml.md" ] && grep -q 'Invoke the `fml` s
   rmdir "$cmds" 2>/dev/null || true
 fi
 
+# The same rules as an output style: on for every reply once picked.
+if [ "$style" = yes ]; then
+  if [ "$agent" = claude ]; then stylesrc="fml.output-style.md"; else stylesrc="fml.opencode-style.md"; fi
+  fetch "$BASE/fml/$stylesrc" "$tmp/style.md" || die "couldn't fetch $BASE/fml/$stylesrc"
+  mkdir -p "$styles"
+  mv "$tmp/style.md" "$styles/fml.md"
+fi
+
+# opencode reads styles through a plugin. Register it, unless that means editing someone's JSONC.
+plugin_note=""
+if [ "$agent" = opencode ] && [ "$style" = yes ]; then
+  if [ "$scope" = global ]; then cfgdir="$groot"; else cfgdir="$PWD"; fi
+  major="$(opencode --version 2>/dev/null | sed -n 's/^[^0-9]*\([0-9][0-9]*\)\..*/\1/p' | head -n 1)"
+  if [ "${major:-2}" -lt 2 ] 2>/dev/null; then
+    pkey="plugin";  pkg="@capybearista/opencode-output-styles@1"
+  else
+    pkey="plugins"; pkg="@capybearista/opencode-output-styles@latest"
+  fi
+  cfg=""
+  for f in "$cfgdir/opencode.jsonc" "$cfgdir/opencode.json"; do
+    [ -f "$f" ] && { cfg="$f"; break; }
+  done
+  if [ -z "$cfg" ]; then
+    cfg="$cfgdir/opencode.json"
+    mkdir -p "$cfgdir"
+    printf '{\n  "%s": ["%s"]\n}\n' "$pkey" "$pkg" > "$cfg"
+  elif ! grep -q 'opencode-output-styles' "$cfg"; then
+    plugin_note="add ${A}\"$pkg\"${O} to ${A}\"$pkey\"${O} in $cfg"
+  fi
+fi
+
 if [ -n "$cmdsrc" ]; then
   fetch "$BASE/fml/$cmdsrc" "$tmp/cmd.md" || die "couldn't fetch $BASE/fml/$cmdsrc"
   mkdir -p "$cmds"
@@ -153,6 +215,20 @@ if [ -n "$cmdsrc" ]; then
 else
   say "    ${D}command${O} the skill is the command"
 fi
+if [ "$style" = yes ]; then
+  say "    ${D}style  ${O} $styles/fml.md"
+fi
+if [ "$agent" = opencode ] && [ "$style" = yes ] && [ -z "$plugin_note" ]; then
+  say "    ${D}plugin ${O} $cfg"
+fi
 say ""
 say "  Run ${A}$invoke${O} <question>. Restart $label if it's already open."
+if [ "$agent" = claude ]; then
+  say "  For every reply, not just ${A}/fml${O}: ${A}/config${O} → Output style → fml."
+elif [ "$style" = yes ]; then
+  if [ -n "$plugin_note" ]; then
+    say "  Didn't touch your config — $plugin_note."
+  fi
+  say "  For every reply, not just ${A}/fml${O}: ${A}/output-style fml${O}."
+fi
 say ""

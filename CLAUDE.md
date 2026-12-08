@@ -13,6 +13,11 @@ sounds like.
 - `public/install` decides where each harness keeps its skills. If one of them
   moves its directory, that `case` is the only place to change.
 - `public/fml/` is **generated**. Never edit it; run `npm run build`.
+- The output styles — `public/fml/fml.output-style.md` for Claude Code,
+  `public/fml/fml.opencode-style.md` for opencode's opencode-output-styles
+  plugin — are the skill's body under their own frontmatter, built by
+  `scripts/build.mjs`. There is no separate file to keep in sync; change the
+  skill and rebuild.
 
 ## The reel is the skill's test
 

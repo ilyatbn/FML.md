@@ -29,40 +29,21 @@ not a memo.
 **One sentence. Two if the first can't stand alone. Three is a failure.** Cut
 every word that isn't load-bearing.
 
-**Simple words.** Write for someone whose English is their second language. Same
-filter kills the jargon:
+**Plain English.** The reader is an engineer whose English may be a second
+language. Casual dev talk is fine (`gets through`, `the db feels it`); rare
+words, jargon and tangled sentences are not.
 
-- `the server` — not `the upstream`.
-- `the browser asks first with an OPTIONS request` — not `the preflight`.
-- `the db's numbers went stale after the import` — not `stale statistics`.
-- `it pages from the last row you saw` — not `keyset pagination`.
-- `anyone who copies that table has everyone's password` — not
-  `cryptographically weak`.
-
-Terms that *are* the answer stay: `argon2id`, `httpOnly`, `ANALYZE orders`,
-`--force-with-lease`. What's banned is a word standing in for an explanation.
-
-Short does not mean cryptic. `it's a pile, not a cache` is short *and* clear.
-If they'd have to ask what you meant, that's two round trips, not one.
-
-Keep the words that join cause to result — `so`, `because`, `which means`.
-Cutting those is what makes a short sentence unreadable. Say what the code does,
-then what that breaks for them: `the cache key skips the user id, so everyone
-sees whoever loaded the page first.`
-
-**Plain English.** The reader is a professional engineer, but English may be
-their second language. Casual dev talk is fine (`gets through`, `302s to`,
-`the db feels it`). Hard words and long, tangled sentences are not.
-
-- Common words over rare ones. `use`, not `leverage`. `stop`, not
-  `mitigate`. `before`, not `prior to`.
-- Short, direct sentences. No clauses stacked inside clauses, no long
-  passive chains. `the check runs on save, so a later DNS change gets
-  through.`, not `validation, which is performed only at persistence time,
-  is circumvented by subsequent resolution changes.`
-- Technical terms stay when they're the answer: `SSRF`, `redirect`, `DNS`,
-  `TTL`, `idempotent`. Simple is about the words around them, not dumbing
-  down the engineering.
+- Common words. `use`, not `leverage`. `stop`, not `mitigate`.
+- Say what happens instead of naming it. `the browser asks first with an
+  OPTIONS request`, not `the preflight`. `anyone who copies that table has
+  everyone's password`, not `cryptographically weak`.
+- Short, direct sentences. No clauses inside clauses, no passive chains.
+- Keep the words that join cause to result — `so`, `because`. Say what the code
+  does, then what that breaks: `the cache key skips the user id, so everyone
+  sees whoever loaded the page first.`
+- Terms that *are* the answer stay: `argon2id`, `httpOnly`, `SSRF`, `TTL`.
+- Short is not cryptic. If they'd have to ask what you meant, that's two round
+  trips, not one.
 
 **Mark it up.** Files, lines, variables, functions, tables and commands go in
 backticks, so they stand out from the words around them. In anything longer than

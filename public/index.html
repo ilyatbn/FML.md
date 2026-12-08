@@ -406,6 +406,9 @@
     <p style="color:var(--muted);margin:14px 0 0">
       Then <code><span id="agent-invoke">/fml</span> why is this 400ing</code>.
     </p>
+    <p style="color:var(--muted);margin:14px 0 0" id="agent-style">
+      Want it on every reply, not just <code>/fml</code>? It's also an output style<span id="agent-style-how"></span>.
+    </p>
   </section>
 
   <section class="terms">
@@ -488,7 +491,7 @@
       n: "Yes, that's definitely possible! You can read navigator.userAgentData.platform where available, falling back to navigator.platform or parsing the user-agent string. It's worth noting that UA sniffing is generally discouraged in favour of feature detection, and it can be spoofed. Would you like me to go ahead and implement it, or explore alternatives first?" },
 
     { q: "is it fine to keep the JWT in localStorage",
-      a: [["no. any script on the page can read it. an "], ["httpOnly", "code"],
+      a: [["no. any script on the page can read it, so one XSS bug hands out the token. an "], ["httpOnly", "code"],
           [" cookie can't be read by js."]],
       n: "It depends on your threat model! localStorage is simple and works well with token-based APIs, but it's readable by any script on the page, which makes XSS more damaging. httpOnly cookies mitigate that but introduce CSRF considerations. Many teams land on a hybrid: a short-lived token in memory plus a refresh token in a cookie. Here's a comparison table…" },
 
@@ -740,8 +743,11 @@
 (() => {
   // Where each harness keeps its skills, and what the installer needs to be told.
   const AGENTS = {
-    claude:   { name: "Claude Code", path: "~/.claude/skills/fml",          arg: "",         invoke: "/fml" },
-    opencode: { name: "opencode",    path: "~/.config/opencode/skills/fml", arg: "opencode", invoke: "/fml" },
+    claude:   { name: "Claude Code", path: "~/.claude/skills/fml",          arg: "",         invoke: "/fml",
+                style: ` — <code>/config</code> → Output style → <code>fml</code>` },
+    opencode: { name: "opencode",    path: "~/.config/opencode/skills/fml", arg: "opencode", invoke: "/fml",
+                style: ` through the <a href="https://github.com/capyBearista/opencode-plugins">opencode-output-styles</a>
+                  plugin — say yes when the installer asks, then <code>/output-style fml</code>` },
     codex:    { name: "Codex",       path: "~/.agents/skills/fml",          arg: "codex",    invoke: "$fml" },
     hermes:   { name: "Hermes",      path: "~/.hermes/skills/fml",          arg: "hermes",   invoke: "/fml" },
   };
@@ -757,6 +763,8 @@
     path:   document.getElementById("agent-path"),
     skip:   document.getElementById("agent-skip"),
     invoke: document.getElementById("agent-invoke"),
+    style:  document.getElementById("agent-style"),
+    how:    document.getElementById("agent-style-how"),
   };
   const ua = navigator.userAgentData?.platform || navigator.platform || navigator.userAgent;
 
@@ -774,6 +782,8 @@
     out.path.textContent = a.path;
     out.skip.textContent = `| sh -s -- ${a.arg ? `${a.arg} ` : ""}--global`;
     out.invoke.textContent = a.invoke;
+    out.style.hidden = !a.style;
+    out.how.innerHTML = a.style || "";
 
     tabs.forEach(t => t.setAttribute("aria-selected", String(t.dataset.agent === agent)));
     posix.hidden = windows;

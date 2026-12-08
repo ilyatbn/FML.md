@@ -66,6 +66,29 @@ if (-not $scope) {
   }
 }
 
+# Claude Code has output styles built in. opencode needs a plugin for them, so it's opt-in.
+$style = "$env:FML_STYLE".Trim().ToLower()
+if ($label -eq 'Claude Code') {
+  $style = 'yes'
+} elseif ($label -eq 'opencode') {
+  if ($style -in 'yes', '1') {
+    $style = 'yes'
+  } elseif ($style -in 'no', '0') {
+    $style = 'no'
+  } else {
+    Write-Host ''
+    Write-Host '  Also as an output style, so every reply is fml, not just /fml?'
+    Write-Host '  Uses the opencode-output-styles plugin; this adds it to your opencode config.' -ForegroundColor DarkGray
+    Write-Host ''
+    $ans = Read-Host '  [y/N]'
+    if ("$ans".Trim() -match '^(y|yes)$') { $style = 'yes' } else { $style = 'no' }
+  }
+} elseif ($style -in 'yes', '1') {
+  throw "$label has no output styles. Unset `$env:FML_STYLE."
+} else {
+  $style = 'no'
+}
+
 if ($scope -eq 'global') {
   $root = $groot
 } else {
@@ -77,6 +100,7 @@ if ($scope -eq 'global') {
 
 $skills = Join-Path $root 'skills\fml'
 $cmds   = Join-Path $root 'commands'
+$styles = Join-Path $root 'output-styles'
 
 $verb = 'installed'
 if (Test-Path (Join-Path $skills 'SKILL.md')) { $verb = 'updated' }
@@ -100,6 +124,14 @@ try {
     if (-not (Get-ChildItem $cmds -Force)) { Remove-Item $cmds -Force }
   }
 
+  # The same rules as an output style: on for every reply once picked.
+  if ($style -eq 'yes') {
+    $stylesrc = if ($label -eq 'Claude Code') { 'fml.output-style.md' } else { 'fml.opencode-style.md' }
+    Invoke-WebRequest -UseBasicParsing "$base/fml/$stylesrc" -OutFile (Join-Path $tmp 'style.md')
+    New-Item -ItemType Directory -Force -Path $styles | Out-Null
+    Move-Item (Join-Path $tmp 'style.md') (Join-Path $styles 'fml.md') -Force
+  }
+
   if ($cmdsrc) {
     Invoke-WebRequest -UseBasicParsing "$base/fml/$cmdsrc" -OutFile (Join-Path $tmp 'cmd.md')
     New-Item -ItemType Directory -Force -Path $cmds | Out-Null
@@ -107,6 +139,30 @@ try {
   }
 } finally {
   Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
+}
+
+# opencode reads styles through a plugin. Register it, unless that means editing someone's JSONC.
+$pluginNote = $null
+if ($label -eq 'opencode' -and $style -eq 'yes') {
+  $cfgdir = if ($scope -eq 'global') { $groot } else { $here }
+  $major = 2
+  try {
+    $v = & opencode --version 2>$null | Select-Object -First 1
+    if ("$v" -match '(\d+)\.') { $major = [int]$Matches[1] }
+  } catch {}
+  if ($major -lt 2) {
+    $pkey = 'plugin';  $pkg = '@capybearista/opencode-output-styles@1'
+  } else {
+    $pkey = 'plugins'; $pkg = '@capybearista/opencode-output-styles@latest'
+  }
+  $cfg = @('opencode.jsonc', 'opencode.json') | ForEach-Object { Join-Path $cfgdir $_ } | Where-Object { Test-Path $_ } | Select-Object -First 1
+  if (-not $cfg) {
+    $cfg = Join-Path $cfgdir 'opencode.json'
+    New-Item -ItemType Directory -Force -Path $cfgdir | Out-Null
+    [IO.File]::WriteAllText($cfg, "{`n  `"$pkey`": [`"$pkg`"]`n}`n", (New-Object Text.UTF8Encoding $false))
+  } elseif (-not (Select-String -Path $cfg -Pattern 'opencode-output-styles' -SimpleMatch -Quiet)) {
+    $pluginNote = "add `"$pkg`" to `"$pkey`" in $cfg"
+  }
 }
 
 Write-Host ''
@@ -117,6 +173,18 @@ if ($cmdsrc) {
 } else {
   Write-Host "    command the skill is the command" -ForegroundColor DarkGray
 }
+if ($style -eq 'yes') {
+  Write-Host "    style   $styles\fml.md" -ForegroundColor DarkGray
+}
+if ($label -eq 'opencode' -and $style -eq 'yes' -and -not $pluginNote) {
+  Write-Host "    plugin  $cfg" -ForegroundColor DarkGray
+}
 Write-Host ''
 Write-Host "  Run $invoke <question>. Restart $label if it is already open."
+if ($label -eq 'Claude Code') {
+  Write-Host "  For every reply, not just /fml: /config -> Output style -> fml."
+} elseif ($style -eq 'yes') {
+  if ($pluginNote) { Write-Host "  Didn't touch your config - $pluginNote." }
+  Write-Host "  For every reply, not just /fml: /output-style fml."
+}
 Write-Host ''

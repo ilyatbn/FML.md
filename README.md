@@ -17,7 +17,7 @@ comments in the code.
 | `public/` | The site. Static, no framework. |
 | `public/install` | POSIX `sh` installer served at `fml.md/install`. |
 | `public/install.ps1` | The Windows equivalent. |
-| `scripts/build.mjs` | Copies the two files above into `public/fml/` so they're downloadable. |
+| `scripts/build.mjs` | Copies the two files above into `public/fml/` so they're downloadable, and wraps the skill as `fml.output-style.md`. |
 | `wrangler.jsonc` | Cloudflare Workers static-assets config. |
 
 `public/fml/` is generated and gitignored — edit the originals in `.claude/`.
@@ -79,6 +79,20 @@ Each one has its own layout, so the installer picks the paths:
 The skill lands in `<root>/skills/fml/SKILL.md` everywhere. opencode also gets a
 `<root>/commands/fml.md`, since it doesn't list skills as slash commands. Claude
 Code, Codex and Hermes surface the skill directly, so there's nothing to add.
+
+Claude Code also gets `<root>/output-styles/fml.md` — the same rules as an
+output style, so they apply to every reply instead of only after `/fml`. It does
+nothing until you pick it: `/config` → Output style → `fml`, or
+`"outputStyle": "fml"` in `settings.json`.
+
+opencode has no output styles of its own, but the
+[opencode-output-styles](https://github.com/capyBearista/opencode-plugins) plugin
+adds them. The installer asks whether you want that (`--style` / `--no-style`,
+or `$env:FML_STYLE='yes'` / `'no'` on Windows; with no terminal it skips it). On
+yes it writes `<root>/output-styles/fml.md` and adds the plugin to
+`opencode.json` — the global one, or the repo's with `--local`. If that file
+already exists it doesn't edit it; it prints the line to add. Then
+`/output-style fml`. Codex and Hermes have no output styles.
 
 The installer asks whether you want it globally (every project) or in this repo
 only. Skip the question with `--global` / `--local`:
