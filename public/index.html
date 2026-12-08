@@ -355,9 +355,10 @@
     <p class="tagline">The senior engineer who does not have time for your shit.</p>
     <p class="expand">↳ <b>f</b>uck <b>m</b>y <b>l</b>ife<span style="opacity:.7">, they want something from me again.</span></p>
     <p class="lede">
-      A <code>skill</code> for coding agents (Harnesses) <a href="https://claude.com/claude-code">Claude Code</a>,
-      <a href="https://opencode.ai">Opencode</a>, <a href="https://developers.openai.com/codex/cli">Codex</a> and 
-      <a href="https://hermes-agent.nousresearch.com">Hermes</a>.
+      A <code>skill</code>* for coding agents (Harnesses) <a href="https://claude.com/claude-code">Claude Code</a>,
+      <a href="https://opencode.ai">Opencode</a>, <a href="https://developers.openai.com/codex/cli">Codex</a> and
+      <a href="https://hermes-agent.nousresearch.com">Hermes</a>.</br>
+      <span style="font-size:.85em">* (can also be installed as an output style for supported harnesses)</span></br>
       After nine days on call, he's got no patience left. </br>
       Asked a question, it points at the line. Asked for a change, it ships the diff.</br>
       <strong>No preamble. No summary. No comments. No time wasted. Better token efficiency!</strong>
@@ -404,10 +405,8 @@
       Reading it first is the correct instinct — <a href="/install">it's right here</a>.
     </p>
     <p style="color:var(--muted);margin:14px 0 0">
-      Then <code><span id="agent-invoke">/fml</span> why is this 400ing</code>.
-    </p>
-    <p style="color:var(--muted);margin:14px 0 0" id="agent-style">
-      Want it on every reply, not just <code>/fml</code>? It's also an output style<span id="agent-style-how"></span>.
+      Then <code><span id="agent-invoke">/fml</span> why is this 400ing</code><span id="agent-style"> or
+      <code>/output-style fml</code> (if installed output style support)</span>
     </p>
   </section>
 
@@ -743,11 +742,8 @@
 (() => {
   // Where each harness keeps its skills, and what the installer needs to be told.
   const AGENTS = {
-    claude:   { name: "Claude Code", path: "~/.claude/skills/fml",          arg: "",         invoke: "/fml",
-                style: ` — <code>/config</code> → Output style → <code>fml</code>` },
-    opencode: { name: "opencode",    path: "~/.config/opencode/skills/fml", arg: "opencode", invoke: "/fml",
-                style: ` through the <a href="https://github.com/capyBearista/opencode-plugins">opencode-output-styles</a>
-                  plugin — say yes when the installer asks, then <code>/output-style fml</code>` },
+    claude:   { name: "Claude Code", path: "~/.claude/skills/fml",          arg: "",         invoke: "/fml", style: true },
+    opencode: { name: "opencode",    path: "~/.config/opencode/skills/fml", arg: "opencode", invoke: "/fml", style: true },
     codex:    { name: "Codex",       path: "~/.agents/skills/fml",          arg: "codex",    invoke: "$fml" },
     hermes:   { name: "Hermes",      path: "~/.hermes/skills/fml",          arg: "hermes",   invoke: "/fml" },
   };
@@ -764,7 +760,6 @@
     skip:   document.getElementById("agent-skip"),
     invoke: document.getElementById("agent-invoke"),
     style:  document.getElementById("agent-style"),
-    how:    document.getElementById("agent-style-how"),
   };
   const ua = navigator.userAgentData?.platform || navigator.platform || navigator.userAgent;
 
@@ -783,7 +778,6 @@
     out.skip.textContent = `| sh -s -- ${a.arg ? `${a.arg} ` : ""}--global`;
     out.invoke.textContent = a.invoke;
     out.style.hidden = !a.style;
-    out.how.innerHTML = a.style || "";
 
     tabs.forEach(t => t.setAttribute("aria-selected", String(t.dataset.agent === agent)));
     posix.hidden = windows;

@@ -144,16 +144,19 @@ try {
 # opencode reads styles through a plugin, so register it in the config.
 # Only inserts the entry; the rest of the file, comments included, stays byte for byte.
 $pluginNote = $null
+$versionNote = $null
 if ($label -eq 'opencode' -and $style -eq 'yes') {
-  $major = 2
+  $pkey = 'plugins'; $pkg = '@capybearista/opencode-output-styles@latest'
+  # The plugin needs opencode 2.2+. Install anyway; it starts working once they update.
+  $ver = $null
   try {
     $v = & opencode --version 2>$null | Select-Object -First 1
-    if ("$v" -match '(\d+)\.') { $major = [int]$Matches[1] }
+    if ("$v" -match '(\d+)\.(\d+)[\d.]*') { $vfull = $Matches[0]; $ver = [version]"$($Matches[1]).$($Matches[2])" }
   } catch {}
-  if ($major -lt 2) {
-    $pkey = 'plugin';  $okey = 'plugins'; $pkg = '@capybearista/opencode-output-styles@1'
-  } else {
-    $pkey = 'plugins'; $okey = 'plugin';  $pkg = '@capybearista/opencode-output-styles@latest'
+  if (-not $ver) {
+    $versionNote = "couldn't find opencode to check its version. The output style needs 2.2 or newer."
+  } elseif ($ver -lt [version]'2.2') {
+    $versionNote = "opencode $vfull is too old for the output style, it needs 2.2+. Run opencode upgrade."
   }
   # The plugin is global even for a repo install; a project style still needs it running.
   $cfg = 'opencode.jsonc', 'opencode.json', 'config.json' | ForEach-Object { Join-Path $groot $_ } | Where-Object { Test-Path $_ } | Select-Object -First 1
@@ -166,7 +169,6 @@ if ($label -eq 'opencode' -and $style -eq 'yes') {
     $s = [IO.File]::ReadAllText($cfg)
     if (-not $s.Contains('opencode-output-styles')) {
       $m = [regex]::Match($s, "`"$pkey`"\s*:\s*\[")
-      if (-not $m.Success) { $m = [regex]::Match($s, "`"$okey`"\s*:\s*\[") }
       if ($m.Success) {
         $at = $m.Index + $m.Length
         $rest = $s.Substring($at)
@@ -204,6 +206,10 @@ if ($label -eq 'Claude Code') {
   Write-Host "  For every reply, not just /fml: /config -> Output style -> fml."
 } elseif ($style -eq 'yes') {
   if ($pluginNote) { Write-Host "  $pluginNote." -ForegroundColor Red }
+  if ($versionNote) {
+    Write-Host '  Heads up: ' -ForegroundColor Red -NoNewline
+    Write-Host $versionNote
+  }
   Write-Host "  For every reply, not just /fml: /output-style fml."
 }
 Write-Host ''

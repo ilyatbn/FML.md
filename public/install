@@ -181,12 +181,19 @@ fi
 # opencode reads styles through a plugin, so register it in the config.
 # Only inserts the entry; the rest of the file, comments included, stays byte for byte.
 plugin_note=""
+version_note=""
 if [ "$agent" = opencode ] && [ "$style" = yes ]; then
-  major="$(opencode --version 2>/dev/null | sed -n 's/^[^0-9]*\([0-9][0-9]*\)\..*/\1/p' | head -n 1)"
-  if [ "${major:-2}" -lt 2 ] 2>/dev/null; then
-    pkey="plugin";  okey="plugins"; pkg="@capybearista/opencode-output-styles@1"
+  pkey="plugins"; pkg="@capybearista/opencode-output-styles@latest"
+  # The plugin needs opencode 2.2+. Install anyway; it starts working once they update.
+  vfull="$(opencode --version 2>/dev/null | sed -n 's/^[^0-9]*\([0-9][0-9.]*[0-9]\).*/\1/p' | head -n 1)"
+  ver="$(printf '%s' "$vfull" | sed -n 's/^\([0-9][0-9]*\.[0-9][0-9]*\).*/\1/p')"
+  if [ -z "$ver" ]; then
+    version_note="couldn't find opencode to check its version. The output style needs 2.2 or newer."
   else
-    pkey="plugins"; okey="plugin";  pkg="@capybearista/opencode-output-styles@latest"
+    vmaj="${ver%%.*}"; vmin="${ver#*.}"
+    if [ "$vmaj" -lt 2 ] || { [ "$vmaj" -eq 2 ] && [ "$vmin" -lt 2 ]; }; then
+      version_note="opencode $vfull is too old for the output style, it needs 2.2+. Run ${A}opencode upgrade${O}."
+    fi
   fi
   # The plugin is global even for a repo install; a project style still needs it running.
   cfg=""
@@ -198,11 +205,10 @@ if [ "$agent" = opencode ] && [ "$style" = yes ]; then
     mkdir -p "$groot"
     printf '{\n  "%s": ["%s"]\n}\n' "$pkey" "$pkg" > "$cfg"
   elif ! grep -q 'opencode-output-styles' "$cfg"; then
-    if awk -v pkg="$pkg" -v pkey="$pkey" -v okey="$okey" '
+    if awk -v pkg="$pkg" -v pkey="$pkey" '
       { s = s $0 "\n" }
-      function arr(k) { return match(s, "\"" k "\"[ \t\r\n]*:[ \t\r\n]*\\[") }
       END {
-        if (arr(pkey) || arr(okey)) {
+        if (match(s, "\"" pkey "\"[ \t\r\n]*:[ \t\r\n]*\\[")) {
           head = substr(s, 1, RSTART + RLENGTH - 1); rest = substr(s, RSTART + RLENGTH)
           sep = rest ~ /^[ \t\r\n]*\]/ ? "" : rest ~ /^[ \t]*\r?\n/ ? "," : ", "
           printf "%s\"%s\"%s%s", head, pkg, sep, rest
@@ -247,6 +253,9 @@ if [ "$agent" = claude ]; then
 elif [ "$style" = yes ]; then
   if [ -n "$plugin_note" ]; then
     say "  ${R}$plugin_note.${O}"
+  fi
+  if [ -n "$version_note" ]; then
+    say "  ${R}Heads up:${O} $version_note"
   fi
   say "  For every reply, not just ${A}/fml${O}: ${A}/output-style fml${O}."
 fi

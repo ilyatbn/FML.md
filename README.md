@@ -92,8 +92,10 @@ or `$env:FML_STYLE='yes'` / `'no'` on Windows; with no terminal it skips it). On
 yes it writes `<root>/output-styles/fml.md` and adds the plugin to the global
 `~/.config/opencode/opencode.json(c)`, even with `--local`. It inserts only that
 one entry, so the rest of the file, comments included, stays as it was, and it
-creates the file if there isn't one. Then `/output-style fml`. Codex and Hermes
-have no output styles.
+creates the file if there isn't one. Then `/output-style fml`. The plugin needs
+opencode 2.2 or newer; on anything older, or when `opencode` isn't on the PATH,
+the installer still installs everything and tells you to `opencode upgrade`.
+Codex and Hermes have no output styles.
 
 The installer asks whether you want it globally (every project) or in this repo
 only. Skip the question with `--global` / `--local`:
