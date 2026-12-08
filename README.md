@@ -89,10 +89,11 @@ opencode has no output styles of its own, but the
 [opencode-output-styles](https://github.com/capyBearista/opencode-plugins) plugin
 adds them. The installer asks whether you want that (`--style` / `--no-style`,
 or `$env:FML_STYLE='yes'` / `'no'` on Windows; with no terminal it skips it). On
-yes it writes `<root>/output-styles/fml.md` and adds the plugin to
-`opencode.json` — the global one, or the repo's with `--local`. If that file
-already exists it doesn't edit it; it prints the line to add. Then
-`/output-style fml`. Codex and Hermes have no output styles.
+yes it writes `<root>/output-styles/fml.md` and adds the plugin to the global
+`~/.config/opencode/opencode.json(c)`, even with `--local`. It inserts only that
+one entry, so the rest of the file, comments included, stays as it was, and it
+creates the file if there isn't one. Then `/output-style fml`. Codex and Hermes
+have no output styles.
 
 The installer asks whether you want it globally (every project) or in this repo
 only. Skip the question with `--global` / `--local`:

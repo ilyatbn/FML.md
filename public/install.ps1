@@ -141,27 +141,46 @@ try {
   Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
 }
 
-# opencode reads styles through a plugin. Register it, unless that means editing someone's JSONC.
+# opencode reads styles through a plugin, so register it in the config.
+# Only inserts the entry; the rest of the file, comments included, stays byte for byte.
 $pluginNote = $null
 if ($label -eq 'opencode' -and $style -eq 'yes') {
-  $cfgdir = if ($scope -eq 'global') { $groot } else { $here }
   $major = 2
   try {
     $v = & opencode --version 2>$null | Select-Object -First 1
     if ("$v" -match '(\d+)\.') { $major = [int]$Matches[1] }
   } catch {}
   if ($major -lt 2) {
-    $pkey = 'plugin';  $pkg = '@capybearista/opencode-output-styles@1'
+    $pkey = 'plugin';  $okey = 'plugins'; $pkg = '@capybearista/opencode-output-styles@1'
   } else {
-    $pkey = 'plugins'; $pkg = '@capybearista/opencode-output-styles@latest'
+    $pkey = 'plugins'; $okey = 'plugin';  $pkg = '@capybearista/opencode-output-styles@latest'
   }
-  $cfg = @('opencode.jsonc', 'opencode.json') | ForEach-Object { Join-Path $cfgdir $_ } | Where-Object { Test-Path $_ } | Select-Object -First 1
+  # The plugin is global even for a repo install; a project style still needs it running.
+  $cfg = 'opencode.jsonc', 'opencode.json', 'config.json' | ForEach-Object { Join-Path $groot $_ } | Where-Object { Test-Path $_ } | Select-Object -First 1
+  $utf8 = New-Object Text.UTF8Encoding $false
   if (-not $cfg) {
-    $cfg = Join-Path $cfgdir 'opencode.json'
-    New-Item -ItemType Directory -Force -Path $cfgdir | Out-Null
-    [IO.File]::WriteAllText($cfg, "{`n  `"$pkey`": [`"$pkg`"]`n}`n", (New-Object Text.UTF8Encoding $false))
-  } elseif (-not (Select-String -Path $cfg -Pattern 'opencode-output-styles' -SimpleMatch -Quiet)) {
-    $pluginNote = "add `"$pkg`" to `"$pkey`" in $cfg"
+    $cfg = Join-Path $groot 'opencode.json'
+    New-Item -ItemType Directory -Force -Path $groot | Out-Null
+    [IO.File]::WriteAllText($cfg, "{`n  `"$pkey`": [`"$pkg`"]`n}`n", $utf8)
+  } else {
+    $s = [IO.File]::ReadAllText($cfg)
+    if (-not $s.Contains('opencode-output-styles')) {
+      $m = [regex]::Match($s, "`"$pkey`"\s*:\s*\[")
+      if (-not $m.Success) { $m = [regex]::Match($s, "`"$okey`"\s*:\s*\[") }
+      if ($m.Success) {
+        $at = $m.Index + $m.Length
+        $rest = $s.Substring($at)
+        $sep = if ($rest -match '^\s*\]') { '' } elseif ($rest -match '^[ \t]*\r?\n') { ',' } else { ', ' }
+        $s = $s.Insert($at, "`"$pkg`"$sep")
+      } elseif (($at = $s.IndexOf('{')) -ge 0) {
+        $rest = $s.Substring($at + 1)
+        $sep = if ($rest -match '^\}') { "`n" } elseif ($rest -match '^\s*\}') { '' } else { ',' }
+        $s = $s.Insert($at + 1, "`n  `"$pkey`": [`"$pkg`"]$sep")
+      } else {
+        $pluginNote = "couldn't read $cfg - add `"$pkg`" to its `"$pkey`""
+      }
+      if (-not $pluginNote) { [IO.File]::WriteAllText($cfg, $s, $utf8) }
+    }
   }
 }
 
@@ -184,7 +203,7 @@ Write-Host "  Run $invoke <question>. Restart $label if it is already open."
 if ($label -eq 'Claude Code') {
   Write-Host "  For every reply, not just /fml: /config -> Output style -> fml."
 } elseif ($style -eq 'yes') {
-  if ($pluginNote) { Write-Host "  Didn't touch your config - $pluginNote." }
+  if ($pluginNote) { Write-Host "  $pluginNote." -ForegroundColor Red }
   Write-Host "  For every reply, not just /fml: /output-style fml."
 }
 Write-Host ''
